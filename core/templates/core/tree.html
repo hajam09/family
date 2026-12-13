@@ -28,6 +28,9 @@
           <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span>Download PNG</span>
         </button>
+        <button class="btn btn-sm btn-outline-secondary tree-layout-toggle" type="button" aria-pressed="false">
+          Vertical layout
+        </button>
         <button class="btn btn-sm btn-outline-secondary fullscreen-toggle" type="button" aria-pressed="false" aria-label="Show tree full screen">
           <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
           <span>Full screen</span>
@@ -59,12 +62,14 @@
                     </div>
                   {% else %}
                     {% with person=group.people.0 %}
-                      <a class="person-card gender-{{ person.gender|default:'unknown'|lower }}{% if person.id == tree.focus %} is-focus{% endif %}"
-                         href="{% url 'tree' person.id %}" data-person-id="{{ person.id }}"
-                         {% if person.id == tree.focus %}aria-current="page"{% endif %}>
-                        <span class="card-name">{{ person.name }}</span>
-                        {% if person.birth_date %}<span class="birth-year">{{ person.birth_date|date:"Y" }} ({{ person.birth_date|age }})</span>{% endif %}
-                      </a>
+                      <div class="person-unit">
+                        <a class="person-card gender-{{ person.gender|default:'unknown'|lower }}{% if person.id == tree.focus %} is-focus{% endif %}"
+                           href="{% url 'tree' person.id %}" data-person-id="{{ person.id }}"
+                           {% if person.id == tree.focus %}aria-current="page"{% endif %}>
+                          <span class="card-name">{{ person.name }}</span>
+                          {% if person.birth_date %}<span class="birth-year">{{ person.birth_date|date:"Y" }} ({{ person.birth_date|age }})</span>{% endif %}
+                        </a>
+                      </div>
                     {% endwith %}
                   {% endif %}
                 {% endfor %}

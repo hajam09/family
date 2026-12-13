@@ -61,14 +61,30 @@
   if (edgeData && canvas && svg) {
     const edges = JSON.parse(edgeData.textContent);
     const namespace = "http://www.w3.org/2000/svg";
+    const layoutToggle = document.querySelector(".tree-layout-toggle");
 
     function drawLines() {
       svg.replaceChildren();
-      const width = canvas.scrollWidth;
-      const height = canvas.scrollHeight;
-      svg.setAttribute("width", width);
-      svg.setAttribute("height", height);
-      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      const vertical = canvas.classList.contains("is-vertical");
+      const rows = [...canvas.querySelectorAll(".generation-row")];
+      const rowGeneration = (row) => Number(
+        [...row.classList]
+          .find((name) => /^generation--?\d+$/.test(name))
+          ?.slice("generation-".length),
+      );
+      for (const row of rows) {
+        row.style.marginBottom = "";
+        row.style.marginRight = "";
+        row.style.width = "";
+        const people = row.querySelector(".generation-people");
+        if (people) people.style.width = "";
+        for (const item of people?.children || []) {
+          item.style.marginTop = "";
+          item.style.marginRight = "";
+          item.style.width = "";
+          item.style.flexBasis = "";
+        }
+      }
       const canvasRect = canvas.getBoundingClientRect();
       const cards = new Map(
         [...canvas.querySelectorAll("[data-person-id]")].map((card) => [
@@ -78,6 +94,7 @@
       );
 
       const connections = new Map();
+      const parentGroupsByChild = new Map();
       for (const edge of edges) {
         const parent = cards.get(edge.parent);
         const child = cards.get(edge.child);
@@ -92,35 +109,358 @@
         }
         if (!connections.has(source)) connections.set(source, new Set());
         connections.get(source).add(child);
+        if (!parentGroupsByChild.has(child)) parentGroupsByChild.set(child, new Set());
+        parentGroupsByChild.get(child).add(
+          (source.matches("[data-person-id]")
+            ? [source]
+            : [...source.querySelectorAll("[data-person-id]")])
+            .map((card) => Number(card.dataset.personId))
+            .sort((a, b) => a - b)
+            .join(":"),
+        );
       }
 
+      if (!vertical) {
+        const unitsByRow = new Map();
+        const unitByPerson = new Map();
+        let nextUnitId = 0;
+        for (const row of rows) {
+          const generation = rowGeneration(row);
+          const units = [...row.querySelector(".generation-people").children].map(
+            (element) => {
+              const unit = {
+                id: nextUnitId++,
+                generation,
+                element,
+                people: [...element.querySelectorAll("[data-person-id]")],
+                children: [],
+                parentIds: new Set(),
+                width: element.getBoundingClientRect().width,
+              };
+              for (const person of unit.people) {
+                unitByPerson.set(Number(person.dataset.personId), unit);
+              }
+              return unit;
+            },
+          );
+          unitsByRow.set(generation, units);
+        }
+
+        for (const edge of edges) {
+          const parent = unitByPerson.get(edge.parent);
+          const child = unitByPerson.get(edge.child);
+          if (!parent || !child || child.generation !== parent.generation + 1) continue;
+          child.parentIds.add(parent.id);
+          if (!parent.children.includes(child)) parent.children.push(child);
+        }
+
+        const siblingGap = 28;
+        const familyGap = 72;
+        const generations = [...unitsByRow.keys()].sort((a, b) => b - a);
+        for (const generation of generations) {
+          const units = unitsByRow.get(generation);
+          const parentOrder = new Map(
+            units.map((unit, index) => [unit.id, index]),
+          );
+          for (const child of unitsByRow.get(generation + 1) || []) {
+            child.primaryParent = [...child.parentIds].sort(
+              (a, b) => parentOrder.get(a) - parentOrder.get(b),
+            )[0];
+          }
+          for (let index = 0; index < units.length; index += 1) {
+            const unit = units[index];
+            const children = unitsByRow.get(generation + 1) || [];
+            const familyChildren = children.filter(
+              (child) => child.primaryParent === unit.id,
+            );
+            if (familyChildren.length) {
+              unit.width = Math.max(
+                unit.width,
+                familyChildren.reduce((width, child) => width + child.width, 0)
+                  + siblingGap * (familyChildren.length - 1),
+              );
+            }
+            unit.element.style.width = `${unit.width}px`;
+            unit.element.style.flexBasis = `${unit.width}px`;
+          }
+
+          const row = rows.find((element) => (
+            rowGeneration(element) === generation
+          ));
+          const people = row?.querySelector(".generation-people");
+          if (!people) continue;
+          for (let index = 0; index < units.length; index += 1) {
+            const unit = units[index];
+            const next = units[index + 1];
+            if (!next) continue;
+            const sameFamily = unit.primaryParent === next.primaryParent;
+            unit.element.style.marginRight = `${sameFamily ? siblingGap : familyGap}px`;
+          }
+          const rowWidth = units.reduce((width, unit) => (
+            width + unit.width + (parseFloat(unit.element.style.marginRight) || 0)
+          ), 0);
+          people.style.width = `${rowWidth}px`;
+          row.style.width = `${rowWidth}px`;
+        }
+      }
+
+      if (vertical) {
+        const unitsByRow = new Map();
+        const unitByPerson = new Map();
+        let nextUnitId = 0;
+        for (const row of rows) {
+          const generation = rowGeneration(row);
+          const units = [...row.querySelector(".generation-people").children].map(
+            (element) => {
+              const unit = {
+                id: nextUnitId++,
+                generation,
+                element,
+                people: [...element.querySelectorAll("[data-person-id]")],
+                parentIds: new Set(),
+                height: element.getBoundingClientRect().height,
+              };
+              for (const person of unit.people) {
+                unitByPerson.set(Number(person.dataset.personId), unit);
+              }
+              return unit;
+            },
+          );
+          unitsByRow.set(generation, units);
+        }
+
+        for (const edge of edges) {
+          const parent = unitByPerson.get(edge.parent);
+          const child = unitByPerson.get(edge.child);
+          if (!parent || !child || child.generation !== parent.generation + 1) continue;
+          child.parentIds.add(parent.id);
+        }
+
+        const siblingGap = 24;
+        const familyGap = 56;
+        const generations = [...unitsByRow.keys()].sort((a, b) => b - a);
+        for (const generation of generations) {
+          const units = unitsByRow.get(generation);
+          const parentOrder = new Map(units.map((unit, index) => [unit.id, index]));
+          const children = unitsByRow.get(generation + 1) || [];
+          for (const child of children) {
+            child.primaryParent = [...child.parentIds].sort(
+              (a, b) => parentOrder.get(a) - parentOrder.get(b),
+            )[0];
+          }
+
+          let previousParent = null;
+          for (const child of children) {
+            if (child.primaryParent === undefined) {
+              previousParent = null;
+              continue;
+            }
+            if (
+              previousParent !== null
+              && child.primaryParent !== previousParent
+            ) {
+              child.element.style.marginTop = `${familyGap}px`;
+            } else if (previousParent !== null) {
+              child.element.style.marginTop = `${siblingGap}px`;
+            }
+            previousParent = child.primaryParent;
+          }
+
+          for (const unit of units) {
+            const familyChildren = children.filter(
+              (child) => child.primaryParent === unit.id,
+            );
+            if (familyChildren.length) {
+              unit.height = Math.max(
+                unit.height,
+                familyChildren.reduce((height, child) => height + child.height, 0)
+                  + siblingGap * (familyChildren.length - 1),
+              );
+            }
+            unit.element.style.height = `${unit.height}px`;
+            unit.element.style.flexBasis = `${unit.height}px`;
+          }
+        }
+      }
+
+      if (vertical) {
+        for (const row of rows) {
+          const people = row.querySelector(".generation-people");
+          if (!people) continue;
+          let previousParentGroup = null;
+          for (const item of people.children) {
+            const personCards = item.matches("[data-person-id]")
+              ? [item]
+              : [...item.querySelectorAll("[data-person-id]")];
+            const parentGroup = [...new Set(
+              personCards.flatMap((card) => [
+                ...(parentGroupsByChild.get(card) || []),
+              ]),
+            )].sort().join("|");
+            if (previousParentGroup !== null && parentGroup !== previousParentGroup) {
+              item.style.marginTop = "30px";
+            }
+            previousParentGroup = parentGroup;
+          }
+        }
+      }
+
+      const branchesByRow = new Map();
       for (const [source, children] of connections) {
+        const sourceRow = source.closest(".generation-row");
+        if (!sourceRow) continue;
         const sourceRect = source.getBoundingClientRect();
-        const sourceX = sourceRect.left + sourceRect.width / 2 - canvasRect.left;
-        const sourceY = sourceRect.bottom - canvasRect.top;
+        const sourceX = vertical
+          ? sourceRect.right - canvasRect.left
+          : sourceRect.left + sourceRect.width / 2 - canvasRect.left;
+        const sourceY = vertical
+          ? sourceRect.top + sourceRect.height / 2
+          : sourceRect.bottom - canvasRect.top;
         const childPoints = [...children].map((child) => {
           const rect = child.getBoundingClientRect();
-          return {
-            x: rect.left + rect.width / 2 - canvasRect.left,
-            y: rect.top - canvasRect.top,
-          };
+          return vertical
+            ? {y: rect.top + rect.height / 2}
+            : {x: rect.left + rect.width / 2 - canvasRect.left};
         });
-        const branchY = sourceY + (
-          Math.min(...childPoints.map((point) => point.y)) - sourceY
-        ) / 2;
-        const branchLeft = Math.min(sourceX, ...childPoints.map((point) => point.x));
-        const branchRight = Math.max(sourceX, ...childPoints.map((point) => point.x));
-        const path = document.createElementNS(namespace, "path");
-        const segments = [
-          `M ${sourceX} ${sourceY} V ${branchY}`,
-          `M ${branchLeft} ${branchY} H ${branchRight}`,
-          ...childPoints.map((point) => `M ${point.x} ${branchY} V ${point.y}`),
-        ];
-        path.setAttribute("d", segments.join(" "));
-        path.setAttribute("fill", "none");
-        path.setAttribute("stroke", "#a9bbb5");
-        path.setAttribute("stroke-width", "2");
-        svg.append(path);
+        const branch = {
+          source,
+          children: [...children],
+          left: vertical
+            ? Math.min(sourceY, ...childPoints.map((point) => point.y))
+            : Math.min(sourceX, ...childPoints.map((point) => point.x)),
+          right: vertical
+            ? Math.max(sourceY, ...childPoints.map((point) => point.y))
+            : Math.max(sourceX, ...childPoints.map((point) => point.x)),
+        };
+        if (!branchesByRow.has(sourceRow)) branchesByRow.set(sourceRow, []);
+        branchesByRow.get(sourceRow).push(branch);
+      }
+
+      let maxVerticalLaneCount = 1;
+      for (const [sourceRow, branches] of branchesByRow) {
+        const lanes = [];
+        branches.sort((a, b) => a.left - b.left || a.right - b.right);
+        for (const branch of branches) {
+          let lane = lanes.findIndex(
+            (intervals) => intervals.every(
+              ([left, right]) => branch.right + 18 < left || branch.left - 18 > right,
+            ),
+          );
+          if (lane === -1) lane = lanes.length;
+          if (!lanes[lane]) lanes[lane] = [];
+          lanes[lane].push([branch.left, branch.right]);
+          branch.lane = lane;
+        }
+        if (vertical) {
+          maxVerticalLaneCount = Math.max(maxVerticalLaneCount, lanes.length);
+        } else {
+          sourceRow.style.marginBottom = `${25 + Math.max(0, lanes.length - 1) * 14}px`;
+        }
+      }
+
+      if (vertical) {
+        const generationGap = `${40 + (maxVerticalLaneCount - 1) * 12}px`;
+        for (const row of rows) row.style.marginRight = generationGap;
+      }
+
+      const width = canvas.scrollWidth;
+      const height = canvas.scrollHeight;
+      svg.setAttribute("width", width);
+      svg.setAttribute("height", height);
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      if (vertical) {
+        const defs = document.createElementNS(namespace, "defs");
+        svg.append(defs);
+      }
+      const updatedCanvasRect = canvas.getBoundingClientRect();
+      let branchIndex = 0;
+      const branchColors = [
+        "#527da8",
+        "#a45f7e",
+        "#56836f",
+        "#b07842",
+        "#7565a8",
+        "#3d8790",
+        "#a4514e",
+        "#718044",
+      ];
+      for (const branches of branchesByRow.values()) {
+        for (const branch of branches) {
+          const branchColor = branchColors[branchIndex % branchColors.length];
+          const arrowId = `tree-child-arrow-${branchIndex}`;
+          branchIndex += 1;
+          const sourceRect = branch.source.getBoundingClientRect();
+          const path = document.createElementNS(namespace, "path");
+          let segments;
+          if (vertical) {
+            const sourceX = sourceRect.right - updatedCanvasRect.left;
+            const sourceY = sourceRect.top + sourceRect.height / 2 - updatedCanvasRect.top;
+            const branchX = sourceX + 12 + branch.lane * 12;
+            const childPoints = branch.children.map((child) => {
+              const rect = child.getBoundingClientRect();
+              return {
+                x: rect.left - updatedCanvasRect.left,
+                y: rect.top + rect.height / 2 - updatedCanvasRect.top,
+              };
+            });
+            const branchTop = Math.min(sourceY, ...childPoints.map((point) => point.y));
+            const branchBottom = Math.max(sourceY, ...childPoints.map((point) => point.y));
+            branch.childPoints = childPoints;
+            branch.branchX = branchX;
+            segments = [
+              `M ${sourceX} ${sourceY} H ${branchX}`,
+              `M ${branchX} ${branchTop} V ${branchBottom}`,
+            ];
+          } else {
+            const sourceX = sourceRect.left + sourceRect.width / 2 - updatedCanvasRect.left;
+            const sourceY = sourceRect.bottom - updatedCanvasRect.top;
+            const childPoints = branch.children.map((child) => {
+              const rect = child.getBoundingClientRect();
+              return {
+                x: rect.left + rect.width / 2 - updatedCanvasRect.left,
+                y: rect.top - updatedCanvasRect.top,
+              };
+            });
+            const branchY = sourceY + 8 + branch.lane * 14;
+            const branchLeft = Math.min(sourceX, ...childPoints.map((point) => point.x));
+            const branchRight = Math.max(sourceX, ...childPoints.map((point) => point.x));
+            segments = [
+              `M ${sourceX} ${sourceY} V ${branchY}`,
+              `M ${branchLeft} ${branchY} H ${branchRight}`,
+              ...childPoints.map((point) => `M ${point.x} ${branchY} V ${point.y}`),
+            ];
+          }
+          path.setAttribute("d", segments.join(" "));
+          path.setAttribute("fill", "none");
+          path.setAttribute("stroke", branchColor);
+          path.setAttribute("stroke-width", "2");
+          svg.append(path);
+          if (vertical) {
+            const marker = document.createElementNS(namespace, "marker");
+            const arrow = document.createElementNS(namespace, "path");
+            marker.setAttribute("id", arrowId);
+            marker.setAttribute("viewBox", "0 0 6 6");
+            marker.setAttribute("refX", "5");
+            marker.setAttribute("refY", "3");
+            marker.setAttribute("markerWidth", "6");
+            marker.setAttribute("markerHeight", "6");
+            marker.setAttribute("orient", "auto");
+            marker.setAttribute("markerUnits", "userSpaceOnUse");
+            arrow.setAttribute("d", "M 0 0 L 6 3 L 0 6 Z");
+            arrow.setAttribute("fill", branchColor);
+            marker.append(arrow);
+            svg.querySelector("defs").append(marker);
+            for (const point of branch.childPoints) {
+              const childPath = document.createElementNS(namespace, "path");
+              childPath.setAttribute("d", `M ${branch.branchX} ${point.y} H ${point.x}`);
+              childPath.setAttribute("fill", "none");
+              childPath.setAttribute("stroke", branchColor);
+              childPath.setAttribute("stroke-width", "2");
+              childPath.setAttribute("marker-end", `url(#${arrowId})`);
+              svg.append(childPath);
+            }
+          }
+        }
       }
     }
 
@@ -128,6 +468,15 @@
     document.addEventListener("fullscreenchange", drawLines);
     window.addEventListener("load", drawLines, { once: true });
     requestAnimationFrame(drawLines);
+
+    if (layoutToggle) {
+      layoutToggle.addEventListener("click", () => {
+        const vertical = canvas.classList.toggle("is-vertical");
+        layoutToggle.setAttribute("aria-pressed", String(vertical));
+        layoutToggle.textContent = vertical ? "Horizontal layout" : "Vertical layout";
+        drawLines();
+      });
+    }
   }
 
   const treeMain = document.querySelector(".tree-main");

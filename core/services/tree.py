@@ -100,19 +100,62 @@ def build_tree(focus_id, up=3, down=3):
         partner_by_person[edge["b"]].append(edge["a"])
 
     ordered_rows = {}
+    ordered_groups = {}
     for generation, person_ids in rows.items():
         remaining = set(person_ids)
         ordered = []
+        groups = []
         for person_id in sorted(person_ids):
             if person_id not in remaining:
                 continue
             ordered.append(person_id)
             remaining.remove(person_id)
+            group = [person_id]
             for partner_id in sorted(partner_by_person[person_id]):
                 if partner_id in remaining and generations[partner_id] == generation:
                     ordered.append(partner_id)
                     remaining.remove(partner_id)
+                    group.append(partner_id)
+                    break
+            groups.append(group)
         ordered_rows[generation] = ordered
+        ordered_groups[generation] = groups
+
+    for generation in sorted(g for g in ordered_rows if g > 0):
+        parent_units = {}
+        for unit, group in enumerate(ordered_groups.get(generation - 1, [])):
+            for parent_id in group:
+                parent_units[parent_id] = unit
+
+        original_positions = {
+            person_id: index
+            for index, person_id in enumerate(ordered_rows[generation])
+        }
+
+        def parent_group_key(group):
+            return tuple(
+                sorted(
+                    {
+                        parent_units[parent_id]
+                        for child_id in group
+                        for parent_id in parent_ids_by_child[child_id]
+                        if generations.get(parent_id) == generation - 1
+                        and parent_id in parent_units
+                    }
+                )
+            )
+
+        ordered_groups[generation].sort(
+            key=lambda group: (
+                parent_group_key(group),
+                min(original_positions[person_id] for person_id in group),
+            )
+        )
+        ordered_rows[generation] = [
+            person_id
+            for group in ordered_groups[generation]
+            for person_id in group
+        ]
 
     return {
         "focus": focus.pk,

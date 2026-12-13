@@ -135,6 +135,43 @@ def test_partners_of_descendants_children_are_expanded(person_factory):
     ]
 
 
+def test_descendants_are_grouped_by_parent_couple(person_factory):
+    focus = person_factory("Focus")
+    child_a = person_factory("Child A")
+    partner_a = person_factory("Partner A")
+    child_b = person_factory("Child B")
+    partner_b = person_factory("Partner B")
+    grandchild_b1 = person_factory("Grandchild B1")
+    grandchild_a1 = person_factory("Grandchild A1")
+    grandchild_b2 = person_factory("Grandchild B2")
+    grandchild_a2 = person_factory("Grandchild A2")
+
+    ParentChild.objects.create(parent=focus, child=child_a)
+    ParentChild.objects.create(parent=focus, child=child_b)
+    Partnership.objects.create(person_a=child_a, person_b=partner_a)
+    Partnership.objects.create(person_a=child_b, person_b=partner_b)
+    for parent, child in (
+        (child_b, grandchild_b1),
+        (partner_b, grandchild_b1),
+        (child_a, grandchild_a1),
+        (partner_a, grandchild_a1),
+        (child_b, grandchild_b2),
+        (partner_b, grandchild_b2),
+        (child_a, grandchild_a2),
+        (partner_a, grandchild_a2),
+    ):
+        ParentChild.objects.create(parent=parent, child=child)
+
+    tree = build_tree(focus.pk, up=0, down=2)
+
+    assert tree["rows"][2] == [
+        grandchild_a1.pk,
+        grandchild_a2.pk,
+        grandchild_b1.pk,
+        grandchild_b2.pk,
+    ]
+
+
 def test_tree_query_count_does_not_grow_with_generation_depth(person_factory):
     people = [person_factory(f"Person {index}") for index in range(7)]
     for parent, child in zip(people, people[1:]):

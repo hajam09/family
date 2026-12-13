@@ -150,10 +150,20 @@ a:focus-visible, button:focus-visible { outline: 3px solid #8bc8b7; outline-offs
 .tree-scroll { max-width: 100%; overflow: auto; padding: 16px; cursor: grab; }
 .tree-scroll.is-dragging { cursor: grabbing; user-select: none; }
 .tree-canvas { position: relative; width: max-content; min-width: 100%; padding: 10px 12px 24px; }
+.tree-canvas.is-vertical { display: flex; width: 100%; min-width: max-content; align-items: center; }
 .tree-connectors { position: absolute; z-index: 0; top: 0; left: 0; overflow: visible; pointer-events: none; }
 .generation-row { position: relative; z-index: 1; width: max-content; min-width: 100%; margin: 0 auto 25px; }
 .generation-row h2 { margin: 0 0 12px; color: var(--muted); font-size: .73rem; font-weight: 750; letter-spacing: .1em; text-align: center; text-transform: uppercase; }
 .generation-people { display: flex; align-items: center; justify-content: center; gap: 28px; min-height: 82px; }
+.tree-canvas:not(.is-vertical) .generation-row { width: max-content; min-width: 0; margin: 0 0 25px; }
+.tree-canvas:not(.is-vertical) .generation-people { justify-content: flex-start; gap: 0; }
+.tree-canvas:not(.is-vertical) .person-unit,
+.tree-canvas:not(.is-vertical) .couple { display: flex; align-items: center; justify-content: center; }
+.is-vertical .generation-row { width: auto; min-width: max-content; flex: 1 1 0; margin: 0 40px 0 0; }
+.is-vertical .generation-people { flex-direction: column; justify-content: flex-start; gap: 0; }
+.is-vertical .person-unit,
+.is-vertical .couple { display: flex; align-items: center; justify-content: center; }
+.is-vertical .person-unit { height: 100%; }
 .person-card { position: relative; z-index: 1; display: flex; width: 152px; min-height: 68px; flex-direction: column; justify-content: center; padding: 11px 14px; border: 1px solid #d5dfdc; border-left: 4px solid #94aaa3; border-radius: 9px; background: white; color: var(--ink); text-decoration: none; box-shadow: 0 2px 6px #2636380c; }
 .person-card:hover { border-color: var(--green); color: var(--ink); transform: translateY(-1px); }
 .gender-male { border-left-color: #5785bb; }

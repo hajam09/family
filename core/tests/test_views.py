@@ -290,7 +290,9 @@ def test_tree_page_and_unknown_person(client, people):
     assert response.status_code == 200
     assert b'class="btn btn-sm btn-outline-secondary fullscreen-toggle"' in response.content
     assert b'class="btn btn-sm btn-outline-primary download-tree-png"' in response.content
+    assert b'class="btn btn-sm btn-outline-secondary tree-layout-toggle"' in response.content
     assert b"Download PNG" in response.content
+    assert b"Vertical layout" in response.content
     assert b"Timeline" in response.content
     assert b"Full screen" in response.content
     assert client.get(reverse("tree", args=[99999])).status_code == 404
