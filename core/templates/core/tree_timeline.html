@@ -1,0 +1,45 @@
+{% extends "core/base.html" %}
+{% block title %}{{ family_tree.name }} timeline · family{% endblock %}
+{% block content %}
+<div class="page-heading timeline-heading">
+  <div>
+    <p class="eyebrow">{{ family_tree.name }}</p>
+    <h1>Family timeline</h1>
+    <p class="text-muted mb-0">Birthdays and birth dates recorded for people in this tree.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'tree_people' family_tree.pk %}">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>All people</span>
+  </a>
+</div>
+{% if timeline_years %}
+  <div class="timeline-summary">
+    <span class="timeline-count">{{ event_count }}</span>
+    <span>{% if event_count == 1 %}birth date{% else %}birth dates{% endif %} across {{ timeline_years|length }} {% if timeline_years|length == 1 %}year{% else %}years{% endif %}</span>
+  </div>
+  <div class="family-timeline">
+    {% for year_group in timeline_years %}
+      <section class="timeline-year" aria-labelledby="timeline-year-{{ year_group.year }}">
+        <h2 id="timeline-year-{{ year_group.year }}" class="timeline-year-heading">{{ year_group.year }}</h2>
+        <ol class="timeline-events">
+          {% for person in year_group.events %}
+            <li class="timeline-event">
+              <span class="timeline-marker" aria-hidden="true"></span>
+              <time class="timeline-date" datetime="{{ person.birth_date|date:'Y-m-d' }}">{{ person.birth_date|date:"F j" }}</time>
+              <a class="timeline-person" href="{% url 'tree' person.pk %}">{{ person.name }}</a>
+              {% if person.gender %}<span class="timeline-person-meta">{{ person.get_gender_display }}</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      </section>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="empty-state timeline-empty">
+    <span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M16 3v4M8 3v4M3 10h18m-13 4h3m-3 3h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    <p class="h5">No birth dates to show yet.</p>
+    <p class="mb-0">Add a birth date to a person to see them appear on this timeline.</p>
+    <a class="btn btn-outline-primary mt-3" href="{% url 'tree_people' family_tree.pk %}">Back to people</a>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends "core/base.html" %}
+{% block title %}Your family trees · family{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">Your family</p><h1>Family trees</h1></div>
+  <a class="btn btn-primary" href="{% url 'tree_add' %}">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-7-7h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <span>Create family tree</span>
+  </a>
+</div>
+<div class="row g-4">
+  <section class="col-12 col-lg-7" aria-labelledby="owned-trees-heading">
+    <div class="card shadow-sm h-100">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
+          <div>
+            <p class="eyebrow mb-1">Owned by you</p>
+            <h2 id="owned-trees-heading" class="h4 mb-0">Your trees</h2>
+          </div>
+          <span class="badge rounded-pill bg-light text-dark">{{ owned_trees|length }}</span>
+        </div>
+        {% if owned_trees %}
+          <div class="list-group list-group-flush">
+            {% for family_tree in owned_trees %}
+              <div class="list-group-item px-0 py-3">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                  <a class="tree-title-link" href="{% url 'tree_people' family_tree.pk %}">
+                    <span class="person-name">{{ family_tree.name }}</span>
+                    <span class="text-muted small">{{ family_tree.people_count }} people</span>
+                  </a>
+                  <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-sm btn-outline-secondary" href="{% url 'tree_edit' family_tree.pk %}">
+                      <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      <span>Edit</span>
+                    </a>
+                    <a class="btn btn-sm btn-outline-primary" href="{% url 'tree_share' family_tree.pk %}">
+                      <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="m8.7 10.6 6.6-4.2m-6.6 7 6.6 4.2" stroke="currentColor" stroke-width="1.8"/></svg>
+                      <span>Sharing</span>
+                    </a>
+                    <a class="btn btn-sm btn-outline-danger" href="{% url 'tree_delete' family_tree.pk %}">
+                      <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16m-10 4v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      <span>Delete</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="text-center py-5">
+            <p class="h5">You don't have a family tree yet.</p>
+            <a class="btn btn-primary" href="{% url 'tree_add' %}">Create your first tree</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+  <section class="col-12 col-lg-5" aria-labelledby="shared-trees-heading">
+    <div class="card shadow-sm h-100">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
+          <div>
+            <p class="eyebrow mb-1">Collaborate</p>
+            <h2 id="shared-trees-heading" class="h4 mb-0">Shared with you</h2>
+          </div>
+          <span class="badge rounded-pill bg-light text-dark">{{ shared_shares|length }}</span>
+        </div>
+        {% if shared_shares %}
+          <div class="list-group list-group-flush">
+            {% for share in shared_shares %}
+              <a class="list-group-item list-group-item-action px-0 py-3" href="{% url 'tree_people' share.family_tree.pk %}">
+                <span class="d-flex align-items-center justify-content-between gap-3">
+                  <span>
+                    <span class="person-name d-block">{{ share.family_tree.name }}</span>
+                    <span class="text-muted small">Shared by {{ share.family_tree.owner.username }}</span>
+                  </span>
+                  <span class="badge {% if share.permission == 'editor' %}bg-success{% else %}bg-secondary{% endif %}">{{ share.get_permission_display }}</span>
+                </span>
+              </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted text-center py-5 mb-0">No family trees have been shared with you.</p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "core/base.html" %}
+{% block title %}Delete {{ object.name }} · family{% endblock %}
+{% block content %}
+<div class="narrow">
+  <p class="eyebrow">{{ object.family_tree.name }} · People</p>
+  <h1>Delete {{ object.name }}?</h1>
+  <div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
+    <svg class="icon flex-shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 2.8 19h18.4L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4m0 3h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <span>This also removes relationships connected to this person.</span>
+  </div>
+  <form method="post" class="form-card card shadow-sm">
+    <div class="card-body p-4">
+      {% csrf_token %}
+      <p>Are you sure you want to delete <strong>{{ object.name }}</strong>?</p>
+      <div class="form-actions">
+        <button class="btn btn-danger" type="submit">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16m-10 4v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Delete person</span>
+        </button>
+        <a class="btn btn-link" href="{% url 'tree_people' object.family_tree_id %}">Cancel</a>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}

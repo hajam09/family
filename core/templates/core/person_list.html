@@ -1,0 +1,95 @@
+{% extends "core/base.html" %}
+{% block title %}{{ family_tree.name }} · family{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{% if is_owner %}Your family tree{% elif can_manage %}Shared family tree · Editor{% else %}Shared family tree · View only{% endif %}</p>
+    <h1>{{ family_tree.name }}</h1>
+    <p class="text-muted mb-0">People in this tree{% if query %} matching your search{% endif %}.</p>
+  </div>
+  <div class="heading-actions">
+    <a class="btn btn-outline-secondary" href="{% url 'tree_timeline' family_tree.pk %}">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M16 3v4M8 3v4M3 10h18m-13 4h3m-3 3h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <span>Timeline</span>
+    </a>
+  </div>
+  {% if is_owner %}
+    <div class="heading-actions">
+      <a class="btn btn-outline-primary" href="{% url 'tree_share' family_tree.pk %}">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="m8.7 10.6 6.6-4.2m-6.6 7 6.6 4.2" stroke="currentColor" stroke-width="1.8"/></svg>
+        <span>Share</span>
+      </a>
+    </div>
+  {% endif %}
+  {% if can_manage %}
+    <div class="heading-actions">
+      <a class="btn btn-outline-primary" href="{% url 'person_bulk_add' family_tree.pk %}">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m17-10v6m3-3h-6M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Add people in bulk</span>
+      </a>
+      <a class="btn btn-primary" href="{% url 'person_add' family_tree.pk %}">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-7-7h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>Add person</span>
+      </a>
+    </div>
+  {% elif not is_owner %}
+    <span class="muted">Shared by {{ family_tree.owner.username }}</span>
+  {% endif %}
+</div>
+<form class="search-form" method="get" role="search">
+  <label for="people-search">Search people</label>
+  <div class="search-controls">
+    <input id="people-search" type="search" name="q" value="{{ query }}" placeholder="Find someone by name">
+    <button class="btn btn-outline-secondary" type="submit">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>Search</span>
+    </button>
+  </div>
+</form>
+{% if people %}
+  <ul class="people-list list-group list-group-flush">
+    {% for person in people %}
+      <li class="list-group-item person-list-item">
+        <a class="person-list-link" href="{% url 'tree' person.pk %}">
+          <span class="person-avatar" aria-hidden="true">
+            {% if person.gender == "MALE" %}
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="10" cy="14" r="5" stroke="currentColor" stroke-width="1.7"/><path d="m13.5 10.5 6-6M15 4h5v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            {% elif person.gender == "FEMALE" %}
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="10" r="6" stroke="currentColor" stroke-width="1.7"/><path d="M12 16v6m-3-3h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            {% else %}
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M5 20a7 7 0 0 1 14 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            {% endif %}
+          </span>
+          <span class="person-list-info">
+            <span class="person-name">{{ person.name }}</span>
+            <span class="person-list-meta">
+              {% if person.gender %}<span>{{ person.get_gender_display }}</span>{% endif %}
+              {% if person.birth_date %}<span>Born {{ person.birth_date|date:"Y" }}</span>{% endif %}
+              {% if not person.gender and not person.birth_date %}<span>View family tree</span>{% endif %}
+            </span>
+          </span>
+          <span class="person-list-arrow" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="m9 18 6-6-6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+{% elif query %}
+  <p class="empty-state">No people match “{{ query }}”.</p>
+{% else %}
+  {% if can_manage %}
+    <div class="empty-state">
+      <span class="empty-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m17-10v6m3-3h-6M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <p class="h5">Your family tree starts with one person.</p>
+      <a class="btn btn-primary" href="{% url 'person_add' family_tree.pk %}">Add your first person</a>
+    </div>
+  {% else %}
+    <p class="empty-state">This family tree has no people yet.</p>
+  {% endif %}
+{% endif %}
+<p class="mt-4"><a class="btn btn-link px-0" href="{% url 'people' %}">
+  <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <span>Back to family trees</span>
+</a></p>
+{% endblock %}

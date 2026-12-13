@@ -1,0 +1,101 @@
+{% extends "core/base.html" %}
+{% block title %}Share {{ family_tree.name }} · family{% endblock %}
+{% block content %}
+<div class="share-page">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">{{ family_tree.name }}</p>
+      <h1>Share family tree</h1>
+    </div>
+    <a class="btn btn-outline-secondary" href="{% url 'tree_people' family_tree.pk %}">Back to tree</a>
+  </div>
+  <p class="muted mb-4">Choose whether each person can view the tree or edit its people and relationships.</p>
+  <div class="row g-4">
+    <section class="col-12 col-lg-5" aria-labelledby="share-form-heading">
+      <div class="card shadow-sm h-100">
+        <div class="card-body p-4">
+          <p class="eyebrow">Invite someone</p>
+          <h2 id="share-form-heading" class="h4">Grant access</h2>
+          <form method="post" class="mt-3">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% for field in form %}
+              <div class="mb-3">
+                {{ field.label_tag }}
+                {% if field.name == "permission" %}
+                  <select name="{{ field.name }}" id="{{ field.id_for_label }}" class="form-select">
+                    {% for value, label in field.field.choices %}
+                      <option value="{{ value }}"{% if field.value == value %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                {% else %}
+                  <input type="text" name="{{ field.name }}" id="{{ field.id_for_label }}" value="{{ field.value|default:'' }}" maxlength="{{ field.field.max_length }}" class="form-control">
+                {% endif %}
+                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                {{ field.errors }}
+              </div>
+            {% endfor %}
+            <button class="btn btn-primary" type="submit">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="m8.7 10.6 6.6-4.2m-6.6 7 6.6 4.2" stroke="currentColor" stroke-width="1.8"/></svg>
+              <span>Share tree</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+    <section class="col-12 col-lg-7" aria-labelledby="access-list-heading">
+      <div class="card shadow-sm h-100">
+        <div class="card-body p-4">
+          <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
+            <div>
+              <p class="eyebrow">Manage permissions</p>
+              <h2 id="access-list-heading" class="h4 mb-0">People with access</h2>
+            </div>
+            {% if shares %}<span class="badge rounded-pill bg-light text-dark">{{ shares|length }}</span>{% endif %}
+          </div>
+          {% if shares %}
+            <div class="list-group list-group-flush">
+              {% for share in shares %}
+                <div class="list-group-item px-0 py-3">
+                  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                    <div class="access-person">
+                      <strong>{{ share.user.username }}</strong>
+                    </div>
+                    <div class="access-actions access-actions-row">
+                      <form method="post" action="{% url 'tree_share_permission' family_tree.pk share.pk %}" class="share-permission-form">
+                        {% csrf_token %}
+                        <label class="visually-hidden" for="permission-{{ share.pk }}">Permission for {{ share.user.username }}</label>
+                        <select id="permission-{{ share.pk }}" name="permission" class="form-select form-select-sm">
+                          {% for value, label in permission_choices %}
+                            <option value="{{ value }}"{% if share.permission == value %} selected{% endif %}>{{ label }}</option>
+                          {% endfor %}
+                        </select>
+                        <button class="btn btn-sm btn-outline-primary" type="submit" aria-label="Save permission for {{ share.user.username }}" title="Save permission">
+                          <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Zm2 0v6h10V3M7 21v-8h10v8" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                          <span class="action-label">Save</span>
+                        </button>
+                      </form>
+                      <form method="post" action="{% url 'tree_share_delete' family_tree.pk share.pk %}">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Remove {{ share.user.username }}'s access" title="Remove access">
+                          <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                          <span class="action-label">Remove</span>
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="text-center py-5">
+              <p class="h5">This tree hasn’t been shared yet.</p>
+              <p class="text-muted mb-0">Share it with an account above to give them access.</p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

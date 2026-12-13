@@ -1,0 +1,33 @@
+{% extends "core/base.html" %}
+{% block title %}Log in · family{% endblock %}
+{% block content %}
+<div class="narrow">
+  <div class="auth-intro text-center">
+    <span class="auth-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <p class="eyebrow">Welcome back</p>
+    <h1>Log in</h1>
+    <p class="text-muted">Sign in to continue to your family trees.</p>
+  </div>
+  <form method="post" class="form-card card shadow-sm">
+    <div class="card-body p-4">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      {% for field in form %}
+        <div class="field">
+          {{ field.label_tag }}
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+      <div class="form-actions">
+        <button class="btn btn-primary w-100" type="submit">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Log in</span>
+        </button>
+      </div>
+      <p class="auth-switch text-center mb-0">New here? <a href="{% url 'register' %}">Create an account</a>.</p>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "core/base.html" %}
+{% block title %}{% if object %}Edit {{ object.name }}{% else %}Create a family tree{% endif %} · family{% endblock %}
+{% block content %}
+<div class="narrow">
+  <p class="eyebrow">Family trees</p>
+  <h1>{% if object %}Edit family tree{% else %}Create a family tree{% endif %}</h1>
+  <p class="text-muted">Give this tree a name that will help you recognize it.</p>
+  <form method="post" class="form-card card shadow-sm">
+    <div class="card-body p-4">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      <div class="field">
+        {{ field.label_tag }}
+        {{ field }}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Zm2 0v6h10V3M7 21v-8h10v8" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        <span>Save tree</span>
+      </button>
+      <a class="btn btn-link" href="{% url 'people' %}">Cancel</a>
+    </div>
+    </div>
+  </form>
+</div>
+{% endblock %}

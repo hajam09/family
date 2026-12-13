@@ -1,0 +1,56 @@
+{% extends "core/base.html" %}
+{% load static %}
+{% block title %}Add relationship · family{% endblock %}
+{% block extra_head %}<script src="{% static 'family/relationship-form.js' %}" defer></script>{% endblock %}
+{% block content %}
+<div class="narrow">
+  <div class="auth-intro">
+    <p class="eyebrow">{{ family_tree.name }} · {{ focus.name }}</p>
+    <h1>Add a relationship</h1>
+    <p class="text-muted">Connect people in this family tree. Choose the relationship type first.</p>
+  </div>
+  <form method="post" class="form-card card shadow-sm">
+    <div class="card-body p-4">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="field">
+      {{ form.relation.label_tag }}
+      {{ form.relation }}
+      {{ form.relation.errors }}
+    </div>
+    <div class="field relationship-single-field" data-relation="child partner">
+      {{ form.other_person.label_tag }}
+      {{ form.other_person }}
+      {{ form.other_person.errors }}
+    </div>
+    <fieldset class="field relationship-children-field" data-relation="parent">
+      <legend>{{ form.children.label }}</legend>
+      <p class="muted">Select one or more people to add as children of {{ focus.name }}.</p>
+      <label class="people-filter-label" for="people-filter">Filter people</label>
+      <input id="people-filter" type="search" placeholder="Search by name" autocomplete="off">
+      <p id="people-search-results" class="muted" role="status" aria-live="polite"></p>
+      {{ form.children }}
+      <p id="people-search-empty" class="muted" hidden>No people match your search.</p>
+      {{ form.children.errors }}
+    </fieldset>
+    <div class="field relationship-partner-field" data-relation="partner">
+      {{ form.kind.label_tag }}
+      {{ form.kind }}
+      {{ form.kind.errors }}
+    </div>
+    <div class="field relationship-partner-field" data-relation="partner">
+      {{ form.start_date.label_tag }}
+      {{ form.start_date }}
+      {{ form.start_date.errors }}
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-7-7h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>Save relationship</span>
+      </button>
+      <a class="btn btn-link" href="{% url 'tree' focus.pk %}">Cancel</a>
+    </div>
+    </div>
+  </form>
+</div>
+{% endblock %}
