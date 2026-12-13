@@ -72,7 +72,7 @@ class ParentChild(models.Model):
                 fields=("parent", "child"), name="unique_parent_child"
             ),
             models.CheckConstraint(
-                condition=~Q(parent=models.F("child")), name="person_not_own_parent"
+                check=~Q(parent=models.F("child")), name="person_not_own_parent"
             ),
         ]
 
@@ -151,7 +151,7 @@ class Partnership(models.Model):
     class Meta:
         constraints = [
             models.CheckConstraint(
-                condition=~Q(person_a=models.F("person_b")),
+                check=~Q(person_a=models.F("person_b")),
                 name="partnership_people_differ",
             ),
             models.UniqueConstraint(
