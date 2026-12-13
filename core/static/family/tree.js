@@ -82,6 +82,7 @@
           item.style.marginTop = "";
           item.style.marginRight = "";
           item.style.width = "";
+          item.style.height = "";
           item.style.flexBasis = "";
         }
       }
