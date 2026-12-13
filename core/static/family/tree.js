@@ -76,14 +76,23 @@
         row.style.marginBottom = "";
         row.style.marginRight = "";
         row.style.width = "";
+        row.style.height = "";
+        row.style.flex = "";
         const people = row.querySelector(".generation-people");
-        if (people) people.style.width = "";
+        if (people) {
+          people.style.width = "";
+          people.style.height = "";
+          people.style.position = "";
+        }
         for (const item of people?.children || []) {
           item.style.marginTop = "";
           item.style.marginRight = "";
           item.style.width = "";
           item.style.height = "";
           item.style.flexBasis = "";
+          item.style.position = "";
+          item.style.left = "";
+          item.style.top = "";
         }
       }
       const canvasRect = canvas.getBoundingClientRect();
@@ -95,7 +104,6 @@
       );
 
       const connections = new Map();
-      const parentGroupsByChild = new Map();
       for (const edge of edges) {
         const parent = cards.get(edge.parent);
         const child = cards.get(edge.child);
@@ -110,15 +118,6 @@
         }
         if (!connections.has(source)) connections.set(source, new Set());
         connections.get(source).add(child);
-        if (!parentGroupsByChild.has(child)) parentGroupsByChild.set(child, new Set());
-        parentGroupsByChild.get(child).add(
-          (source.matches("[data-person-id]")
-            ? [source]
-            : [...source.querySelectorAll("[data-person-id]")])
-            .map((card) => Number(card.dataset.personId))
-            .sort((a, b) => a - b)
-            .join(":"),
-        );
       }
 
       if (!vertical) {
@@ -134,7 +133,6 @@
                 generation,
                 element,
                 people: [...element.querySelectorAll("[data-person-id]")],
-                children: [],
                 parentIds: new Set(),
                 width: element.getBoundingClientRect().width,
               };
@@ -152,12 +150,17 @@
           const child = unitByPerson.get(edge.child);
           if (!parent || !child || child.generation !== parent.generation + 1) continue;
           child.parentIds.add(parent.id);
-          if (!parent.children.includes(child)) parent.children.push(child);
         }
 
         const siblingGap = 28;
         const familyGap = 72;
-        const generations = [...unitsByRow.keys()].sort((a, b) => b - a);
+        const childSpacing = (children, index) => {
+          if (index >= children.length - 1) return 0;
+          return children[index].children.length || children[index + 1].children.length
+            ? familyGap
+            : siblingGap;
+        };
+        const generations = [...unitsByRow.keys()].sort((a, b) => a - b);
         for (const generation of generations) {
           const units = unitsByRow.get(generation);
           const parentOrder = new Map(
@@ -168,40 +171,71 @@
               (a, b) => parentOrder.get(a) - parentOrder.get(b),
             )[0];
           }
-          for (let index = 0; index < units.length; index += 1) {
-            const unit = units[index];
-            const children = unitsByRow.get(generation + 1) || [];
-            const familyChildren = children.filter(
-              (child) => child.primaryParent === unit.id,
-            );
-            if (familyChildren.length) {
-              unit.width = Math.max(
-                unit.width,
-                familyChildren.reduce((width, child) => width + child.width, 0)
-                  + siblingGap * (familyChildren.length - 1),
-              );
-            }
-            unit.element.style.width = `${unit.width}px`;
-            unit.element.style.flexBasis = `${unit.width}px`;
-          }
+        }
 
-          const row = rows.find((element) => (
-            rowGeneration(element) === generation
-          ));
-          const people = row?.querySelector(".generation-people");
-          if (!people) continue;
-          for (let index = 0; index < units.length; index += 1) {
-            const unit = units[index];
-            const next = units[index + 1];
-            if (!next) continue;
-            const sameFamily = unit.primaryParent === next.primaryParent;
-            unit.element.style.marginRight = `${sameFamily ? siblingGap : familyGap}px`;
+        for (const units of unitsByRow.values()) {
+          for (const unit of units) unit.children = [];
+        }
+        for (const units of unitsByRow.values()) {
+          for (const unit of units) {
+            unit.children = (unitsByRow.get(unit.generation + 1) || [])
+              .filter((child) => child.primaryParent === unit.id);
           }
-          const rowWidth = units.reduce((width, unit) => (
-            width + unit.width + (parseFloat(unit.element.style.marginRight) || 0)
-          ), 0);
-          people.style.width = `${rowWidth}px`;
-          row.style.width = `${rowWidth}px`;
+        }
+
+        for (const generation of [...generations].reverse()) {
+          for (const unit of unitsByRow.get(generation)) {
+            const childWidth = unit.children.reduce(
+              (width, child, index) => width
+                + child.layoutWidth
+                + childSpacing(unit.children, index),
+              0,
+            );
+            unit.layoutWidth = Math.max(unit.width, childWidth);
+          }
+        }
+
+        const roots = [...unitsByRow.values()]
+          .flat()
+          .filter((unit) => unit.primaryParent === undefined)
+          .sort((a, b) => (
+            a.generation - b.generation
+            || unitsByRow.get(a.generation).indexOf(a)
+              - unitsByRow.get(b.generation).indexOf(b)
+          ));
+        let nextRootX = 0;
+        function positionFamily(unit, left) {
+          unit.left = left;
+          unit.element.style.position = "absolute";
+          unit.element.style.left = `${left}px`;
+          unit.element.style.top = "0";
+          unit.element.style.width = `${unit.layoutWidth}px`;
+          unit.element.style.flexBasis = `${unit.layoutWidth}px`;
+
+          const childWidth = unit.children.reduce(
+            (width, child, index) => width
+              + child.layoutWidth
+              + childSpacing(unit.children, index),
+            0,
+          );
+          let childLeft = left + (unit.layoutWidth - childWidth) / 2;
+          for (const [index, child] of unit.children.entries()) {
+            positionFamily(child, childLeft);
+            childLeft += child.layoutWidth + childSpacing(unit.children, index);
+          }
+        }
+        for (const root of roots) {
+          positionFamily(root, nextRootX);
+          nextRootX += root.layoutWidth + familyGap;
+        }
+
+        const layoutWidth = Math.max(0, nextRootX - familyGap);
+        for (const row of rows) {
+          const people = row.querySelector(".generation-people");
+          if (!people) continue;
+          people.style.position = "relative";
+          people.style.width = `${layoutWidth}px`;
+          row.style.width = `${layoutWidth}px`;
         }
       }
 
@@ -219,6 +253,7 @@
                 element,
                 people: [...element.querySelectorAll("[data-person-id]")],
                 parentIds: new Set(),
+                width: element.getBoundingClientRect().width,
                 height: element.getBoundingClientRect().height,
               };
               for (const person of unit.people) {
@@ -237,72 +272,94 @@
           child.parentIds.add(parent.id);
         }
 
-        const siblingGap = 24;
-        const familyGap = 56;
-        const generations = [...unitsByRow.keys()].sort((a, b) => b - a);
+        const generations = [...unitsByRow.keys()].sort((a, b) => a - b);
         for (const generation of generations) {
           const units = unitsByRow.get(generation);
           const parentOrder = new Map(units.map((unit, index) => [unit.id, index]));
-          const children = unitsByRow.get(generation + 1) || [];
-          for (const child of children) {
+          for (const child of unitsByRow.get(generation + 1) || []) {
             child.primaryParent = [...child.parentIds].sort(
               (a, b) => parentOrder.get(a) - parentOrder.get(b),
             )[0];
           }
+        }
 
-          let previousParent = null;
-          for (const child of children) {
-            if (child.primaryParent === undefined) {
-              previousParent = null;
-              continue;
-            }
-            if (
-              previousParent !== null
-              && child.primaryParent !== previousParent
-            ) {
-              child.element.style.marginTop = `${familyGap}px`;
-            } else if (previousParent !== null) {
-              child.element.style.marginTop = `${siblingGap}px`;
-            }
-            previousParent = child.primaryParent;
-          }
-
+        for (const units of unitsByRow.values()) {
+          for (const unit of units) unit.children = [];
+        }
+        for (const units of unitsByRow.values()) {
           for (const unit of units) {
-            const familyChildren = children.filter(
-              (child) => child.primaryParent === unit.id,
-            );
-            if (familyChildren.length) {
-              unit.height = Math.max(
-                unit.height,
-                familyChildren.reduce((height, child) => height + child.height, 0)
-                  + siblingGap * (familyChildren.length - 1),
-              );
-            }
-            unit.element.style.height = `${unit.height}px`;
-            unit.element.style.flexBasis = `${unit.height}px`;
+            unit.children = (unitsByRow.get(unit.generation + 1) || [])
+              .filter((child) => child.primaryParent === unit.id);
           }
         }
-      }
 
-      if (vertical) {
+        const siblingGap = 24;
+        const familyGap = 56;
+        const childSpacing = (children, index) => {
+          if (index >= children.length - 1) return 0;
+          return children[index].children.length || children[index + 1].children.length
+            ? familyGap
+            : siblingGap;
+        };
+        for (const generation of [...generations].reverse()) {
+          for (const unit of unitsByRow.get(generation)) {
+            const childHeight = unit.children.reduce(
+              (height, child, index) => height
+                + child.layoutHeight
+                + childSpacing(unit.children, index),
+              0,
+            );
+            unit.layoutHeight = Math.max(unit.height, childHeight);
+          }
+        }
+
+        const roots = [...unitsByRow.values()]
+          .flat()
+          .filter((unit) => unit.primaryParent === undefined)
+          .sort((a, b) => (
+            a.generation - b.generation
+            || unitsByRow.get(a.generation).indexOf(a)
+              - unitsByRow.get(b.generation).indexOf(b)
+          ));
+        let nextRootY = 0;
+        function positionFamily(unit, top) {
+          unit.element.style.position = "absolute";
+          unit.element.style.top = `${top}px`;
+          unit.element.style.left = "0";
+          unit.element.style.height = `${unit.layoutHeight}px`;
+          unit.element.style.flexBasis = `${unit.layoutHeight}px`;
+
+          const childHeight = unit.children.reduce(
+            (height, child, index) => height
+              + child.layoutHeight
+              + childSpacing(unit.children, index),
+            0,
+          );
+          let childTop = top + (unit.layoutHeight - childHeight) / 2;
+          for (const [index, child] of unit.children.entries()) {
+            positionFamily(child, childTop);
+            childTop += child.layoutHeight + childSpacing(unit.children, index);
+          }
+        }
+        for (const root of roots) {
+          positionFamily(root, nextRootY);
+          nextRootY += root.layoutHeight + familyGap;
+        }
+
+        const layoutHeight = Math.max(0, nextRootY - familyGap);
         for (const row of rows) {
           const people = row.querySelector(".generation-people");
           if (!people) continue;
-          let previousParentGroup = null;
-          for (const item of people.children) {
-            const personCards = item.matches("[data-person-id]")
-              ? [item]
-              : [...item.querySelectorAll("[data-person-id]")];
-            const parentGroup = [...new Set(
-              personCards.flatMap((card) => [
-                ...(parentGroupsByChild.get(card) || []),
-              ]),
-            )].sort().join("|");
-            if (previousParentGroup !== null && parentGroup !== previousParentGroup) {
-              item.style.marginTop = "30px";
-            }
-            previousParentGroup = parentGroup;
-          }
+          const rowWidth = Math.max(
+            0,
+            ...(unitsByRow.get(rowGeneration(row)) || []).map((unit) => unit.width),
+          );
+          people.style.position = "relative";
+          people.style.width = `${rowWidth}px`;
+          people.style.height = `${layoutHeight}px`;
+          row.style.width = `${rowWidth}px`;
+          row.style.height = `${layoutHeight + 24}px`;
+          row.style.flex = `0 0 ${rowWidth}px`;
         }
       }
 

@@ -33,6 +33,41 @@ def test_family_tree_list_shows_owned_tree(client):
     assert b"Test family" in response.content
 
 
+def test_person_list_shows_relationship_status(client):
+    family_tree = client.family_tree
+    parent = Person.objects.create(family_tree=family_tree, name="Alex")
+    child = Person.objects.create(family_tree=family_tree, name="Jamie")
+    spouse = Person.objects.create(family_tree=family_tree, name="Morgan")
+    unlinked = Person.objects.create(family_tree=family_tree, name="Taylor")
+    ParentChild.objects.create(parent=parent, child=child)
+    Partnership.objects.create(
+        person_a=parent,
+        person_b=spouse,
+        kind=Partnership.Kind.SPOUSE,
+    )
+
+    response = client.get(reverse("tree_people", args=[family_tree.pk]))
+
+    assert response.status_code == 200
+    assert b"Not connected to the family tree" in response.content
+    assert b"Has a parent" in response.content
+    assert b"Has children" in response.content
+    assert b"Has a spouse" in response.content
+    assert b"Add a parent, child, or spouse to connect them." in response.content
+    listed_people = {
+        person.pk: person
+        for person in response.context["people"]
+    }
+    assert listed_people[parent.pk].has_children
+    assert listed_people[parent.pk].has_spouse
+    assert listed_people[child.pk].has_parents
+    assert listed_people[spouse.pk].has_spouse
+    assert not listed_people[unlinked.pk].has_parents
+    assert not listed_people[unlinked.pk].has_children
+    assert not listed_people[unlinked.pk].has_spouse
+    assert not listed_people[unlinked.pk].has_partner
+
+
 def test_all_family_pages_require_login(client, people):
     focus, other = people
     parent_child = ParentChild.objects.create(parent=focus, child=other)
