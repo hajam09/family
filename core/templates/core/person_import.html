@@ -1,0 +1,54 @@
+{% extends "core/base.html" %}
+{% block title %}Import a person · family{% endblock %}
+{% block content %}
+<div class="narrow">
+  <p class="eyebrow">{{ family_tree.name }}</p>
+  <h1>Import a person</h1>
+  <p class="text-muted">Copy a person from another family tree owned by the same person.</p>
+  {% if has_import_sources %}
+    <form method="post" class="form-card card shadow-sm">
+      <div class="card-body p-4">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        <div class="field">
+          {{ form.person.label_tag }}
+          {{ form.person }}
+          {{ form.person.errors }}
+        </div>
+        <fieldset class="field import-relatives">
+          <legend>{{ form.include_spouses_and_children.label }}</legend>
+          {{ form.include_spouses_and_children.errors }}
+          <div class="import-options">
+            {% for choice in form.include_spouses_and_children %}
+              <label class="import-option" for="{{ choice.id_for_label }}">
+                {{ choice.tag }}
+                <span class="import-option-copy">
+                  <span class="import-option-title">{{ choice.choice_label }}</span>
+                  <span class="import-option-description">
+                    {% if choice.data.value == "person_only" %}
+                      No relatives or relationships will be copied.
+                    {% elif choice.data.value == "with_spouse" %}
+                      Their spouse and partnership will be copied.
+                    {% elif choice.data.value == "with_spouse_and_children" %}
+                      Their spouse, all their children (including children linked to the spouse), and relationships between the imported people will be copied.
+                    {% else %}
+                      Their spouse, all their descendants through every generation, and relationships between the imported people will be copied.
+                    {% endif %}
+                  </span>
+                </span>
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Import person</button>
+          <a class="btn btn-link" href="{% url 'tree_people' family_tree.pk %}">Cancel</a>
+        </div>
+      </div>
+    </form>
+  {% else %}
+    <p class="empty-state">There are no people in your other family trees to import.</p>
+    <a class="btn btn-outline-secondary" href="{% url 'tree_people' family_tree.pk %}">Back to people</a>
+  {% endif %}
+</div>
+{% endblock %}

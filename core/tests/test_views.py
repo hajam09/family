@@ -31,6 +31,57 @@ def test_family_tree_list_shows_owned_tree(client):
     response = client.get(reverse("people"))
     assert response.status_code == 200
     assert b"Test family" in response.content
+    assert (
+        reverse("tree_overview", args=[client.family_tree.pk]).encode()
+        in response.content
+    )
+
+
+def test_family_tree_overview_shows_ancestry_and_descendants(client):
+    father = Person.objects.create(family_tree=client.family_tree, name="Father")
+    mother = Person.objects.create(family_tree=client.family_tree, name="Mother")
+    focus = Person.objects.create(family_tree=client.family_tree, name="Focus")
+    child = Person.objects.create(family_tree=client.family_tree, name="Child")
+    grandchild = Person.objects.create(
+        family_tree=client.family_tree, name="Grandchild"
+    )
+    Partnership.objects.create(person_a=father, person_b=mother)
+    ParentChild.objects.create(parent=father, child=focus)
+    ParentChild.objects.create(parent=mother, child=focus)
+    ParentChild.objects.create(parent=focus, child=child)
+    ParentChild.objects.create(parent=child, child=grandchild)
+
+    response = client.get(
+        reverse("tree_overview", args=[client.family_tree.pk])
+    )
+
+    assert response.status_code == 302
+    assert response.url == f"{reverse('tree', args=[father.pk])}?whole=1"
+    tree_response = client.get(response.url)
+    assert tree_response.status_code == 200
+    assert tree_response.context["whole_tree"] is True
+    assert tree_response.context["tree"]["rows"][0] == [
+        father.pk,
+        mother.pk,
+    ]
+    assert tree_response.context["tree"]["rows"][1] == [focus.pk]
+    assert tree_response.context["tree"]["rows"][3] == [grandchild.pk]
+
+
+def test_empty_family_tree_overview_opens_people_list(client):
+    response = client.get(
+        reverse("tree_overview", args=[client.family_tree.pk])
+    )
+
+    assert response.status_code == 302
+    assert response.url == reverse("tree_people", args=[client.family_tree.pk])
+
+
+    assert pair["person_b"].child_count == 0
+    assert b"Parents: 2" in response.content
+    assert b"Spouses/partners: 1" in response.content
+    assert b"Children: 2" in response.content
+    assert b"Parents: 0" in response.content
 
 
 def test_person_list_shows_relationship_status(client):
@@ -77,9 +128,11 @@ def test_all_family_pages_require_login(client, people):
         reverse("people"),
         reverse("tree_add"),
         reverse("tree_people", args=[focus.family_tree_id]),
+        reverse("tree_overview", args=[focus.family_tree_id]),
         reverse("tree_timeline", args=[focus.family_tree_id]),
         reverse("person_add", args=[focus.family_tree_id]),
         reverse("person_bulk_add", args=[focus.family_tree_id]),
+        reverse("person_import", args=[focus.family_tree_id]),
         reverse("person_edit", args=[focus.pk]),
         reverse("person_delete", args=[focus.pk]),
         reverse("tree", args=[focus.pk]),
@@ -182,7 +235,11 @@ def test_owner_can_grant_and_change_editor_access(client):
     assert response.status_code == 200
     assert b"Add person" in response.content
     assert b"Add people in bulk" in response.content
+    assert b"Import from another tree" not in response.content
     assert b"Share</a>" not in response.content
+    assert client.get(
+        reverse("person_import", args=[family_tree.pk])
+    ).status_code == 404
 
     response = client.post(
         reverse("person_add", args=[family_tree.pk]),
@@ -323,6 +380,7 @@ def test_tree_page_and_unknown_person(client, people):
     focus, _ = people
     response = client.get(reverse("tree", args=[focus.pk]))
     assert response.status_code == 200
+    assert f'data-tree-id="{focus.family_tree_id}"'.encode() in response.content
     assert b'class="btn btn-sm btn-outline-secondary fullscreen-toggle"' in response.content
     assert b'class="btn btn-sm btn-outline-primary download-tree-png"' in response.content
     assert b'class="btn btn-sm btn-outline-secondary tree-layout-toggle"' in response.content
@@ -642,3 +700,227 @@ def test_bulk_add_requires_at_least_one_person(client):
     )
     assert response.status_code == 200
     assert b"Enter at least one person." in response.content
+
+
+def test_import_person_with_spouses_children_and_relationships(client):
+    source_tree = FamilyTree.objects.create(
+        owner=client.test_user, name="Source family"
+    )
+    source_person = Person.objects.create(
+        family_tree=source_tree,
+        name="Alex",
+        gender=Person.Gender.MALE,
+        birth_date=date(1970, 4, 12),
+    )
+    spouse = Person.objects.create(
+        family_tree=source_tree, name="Jamie", gender=Person.Gender.FEMALE
+    )
+    child = Person.objects.create(
+        family_tree=source_tree, name="Casey", birth_date=date(2000, 9, 3)
+    )
+    spouse_child = Person.objects.create(
+        family_tree=source_tree, name="Riley", birth_date=date(2002, 2, 14)
+    )
+    Partnership.objects.create(
+        person_a=source_person,
+        person_b=spouse,
+        kind=Partnership.Kind.SPOUSE,
+        start_date=date(1995, 6, 1),
+    )
+    ParentChild.objects.create(parent=source_person, child=child)
+    ParentChild.objects.create(parent=spouse, child=child)
+    ParentChild.objects.create(parent=spouse, child=spouse_child)
+
+    response = client.get(reverse("person_import", args=[client.family_tree.pk]))
+    assert response.status_code == 200
+    assert b"Alex \xe2\x80\x94 Source family" in response.content
+
+    response = client.post(
+        reverse("person_import", args=[client.family_tree.pk]),
+        {
+            "person": source_person.pk,
+            "include_spouses_and_children": "with_spouse_and_children",
+        },
+    )
+
+    assert response.status_code == 302
+    imported = {
+        person.name: person
+        for person in Person.objects.filter(family_tree=client.family_tree)
+    }
+    assert set(imported) == {"Alex", "Jamie", "Casey", "Riley"}
+    assert imported["Alex"].gender == Person.Gender.MALE
+    assert imported["Alex"].birth_date == date(1970, 4, 12)
+    assert imported["Casey"].birth_date == date(2000, 9, 3)
+    assert response.url == reverse("tree", args=[imported["Alex"].pk])
+    partnership = Partnership.objects.get(
+        person_a__family_tree=client.family_tree,
+        person_b__family_tree=client.family_tree,
+    )
+    assert {partnership.person_a.name, partnership.person_b.name} == {
+        "Alex",
+        "Jamie",
+    }
+    assert partnership.kind == Partnership.Kind.SPOUSE
+    assert partnership.start_date == date(1995, 6, 1)
+    assert {
+        (relationship.parent.name, relationship.child.name)
+        for relationship in ParentChild.objects.filter(
+            parent__family_tree=client.family_tree
+        )
+    } == {
+        ("Alex", "Casey"),
+        ("Jamie", "Casey"),
+        ("Jamie", "Riley"),
+    }
+    assert ParentChild.objects.filter(
+        parent=imported["Jamie"], child=imported["Riley"]
+    ).exists()
+
+
+def test_import_person_with_all_descendant_generations(client):
+    source_tree = FamilyTree.objects.create(
+        owner=client.test_user, name="Source family"
+    )
+    source_person = Person.objects.create(family_tree=source_tree, name="Alex")
+    spouse = Person.objects.create(family_tree=source_tree, name="Jamie")
+    child = Person.objects.create(family_tree=source_tree, name="Casey")
+    grandchild = Person.objects.create(family_tree=source_tree, name="Riley")
+    great_grandchild = Person.objects.create(
+        family_tree=source_tree, name="Jordan"
+    )
+    child_spouse = Person.objects.create(family_tree=source_tree, name="Parker")
+    spouse_child = Person.objects.create(family_tree=source_tree, name="Morgan")
+    grandchild_spouse = Person.objects.create(family_tree=source_tree, name="Lee")
+    spouse_grandchild = Person.objects.create(family_tree=source_tree, name="Quinn")
+    Partnership.objects.create(person_a=source_person, person_b=spouse)
+    Partnership.objects.create(person_a=child, person_b=child_spouse)
+    Partnership.objects.create(person_a=grandchild, person_b=grandchild_spouse)
+    ParentChild.objects.create(parent=source_person, child=child)
+    ParentChild.objects.create(parent=spouse, child=child)
+    ParentChild.objects.create(parent=child, child=grandchild)
+    ParentChild.objects.create(parent=grandchild, child=great_grandchild)
+    ParentChild.objects.create(parent=child_spouse, child=spouse_child)
+    ParentChild.objects.create(parent=grandchild_spouse, child=spouse_grandchild)
+
+    response = client.post(
+        reverse("person_import", args=[client.family_tree.pk]),
+        {
+            "person": source_person.pk,
+            "include_spouses_and_children": "with_spouse_and_descendants",
+        },
+    )
+
+    assert response.status_code == 302
+    imported = {
+        person.name: person
+        for person in Person.objects.filter(family_tree=client.family_tree)
+    }
+    assert set(imported) == {
+        "Alex",
+        "Jamie",
+        "Casey",
+        "Parker",
+        "Riley",
+        "Lee",
+        "Jordan",
+        "Morgan",
+        "Quinn",
+    }
+    assert Partnership.objects.filter(
+        person_a=imported["Alex"], person_b=imported["Jamie"]
+    ).exists()
+    assert Partnership.objects.filter(
+        person_a=imported["Casey"], person_b=imported["Parker"]
+    ).exists()
+    assert Partnership.objects.filter(
+        person_a=imported["Riley"], person_b=imported["Lee"]
+    ).exists()
+    assert {
+        (relationship.parent.name, relationship.child.name)
+        for relationship in ParentChild.objects.filter(
+            parent__family_tree=client.family_tree
+        )
+    } == {
+        ("Alex", "Casey"),
+        ("Jamie", "Casey"),
+        ("Casey", "Riley"),
+        ("Riley", "Jordan"),
+        ("Parker", "Morgan"),
+        ("Lee", "Quinn"),
+    }
+
+
+def test_import_person_with_spouse_option_does_not_import_children(client):
+    source_tree = FamilyTree.objects.create(
+        owner=client.test_user, name="Source family"
+    )
+    source_person = Person.objects.create(family_tree=source_tree, name="Alex")
+    spouse = Person.objects.create(family_tree=source_tree, name="Jamie")
+    child = Person.objects.create(family_tree=source_tree, name="Casey")
+    Partnership.objects.create(person_a=source_person, person_b=spouse)
+    ParentChild.objects.create(parent=spouse, child=child)
+
+    response = client.post(
+        reverse("person_import", args=[client.family_tree.pk]),
+        {
+            "person": source_person.pk,
+            "include_spouses_and_children": "with_spouse",
+        },
+    )
+
+    assert response.status_code == 302
+    imported_names = set(
+        Person.objects.filter(family_tree=client.family_tree).values_list(
+            "name", flat=True
+        )
+    )
+    assert imported_names == {"Alex", "Jamie"}
+    assert Partnership.objects.filter(
+        person_a__family_tree=client.family_tree,
+        person_b__family_tree=client.family_tree,
+    ).exists()
+    assert not ParentChild.objects.filter(
+        parent__family_tree=client.family_tree
+    ).exists()
+
+
+def test_import_person_can_exclude_relatives_and_cannot_import_other_owners(client):
+    source_tree = FamilyTree.objects.create(
+        owner=client.test_user, name="Source family"
+    )
+    source_person = Person.objects.create(family_tree=source_tree, name="Alex")
+    spouse = Person.objects.create(family_tree=source_tree, name="Jamie")
+    Partnership.objects.create(person_a=source_person, person_b=spouse)
+
+    response = client.post(
+        reverse("person_import", args=[client.family_tree.pk]),
+        {
+            "person": source_person.pk,
+            "include_spouses_and_children": "person_only",
+        },
+    )
+
+    assert response.status_code == 302
+    assert Person.objects.filter(family_tree=client.family_tree).values_list(
+        "name", flat=True
+    ).get() == "Alex"
+    assert not Partnership.objects.filter(
+        person_a__family_tree=client.family_tree
+    ).exists()
+
+    another_user = get_user_model().objects.create_user(username="import-stranger")
+    another_tree = FamilyTree.objects.create(owner=another_user, name="Private")
+    private_person = Person.objects.create(
+        family_tree=another_tree, name="Private person"
+    )
+    response = client.post(
+        reverse("person_import", args=[client.family_tree.pk]),
+        {"person": private_person.pk},
+    )
+
+    assert response.status_code == 200
+    assert b"Select a valid choice" in response.content
+    assert not Person.objects.filter(
+        family_tree=client.family_tree, name="Private person"
+    ).exists()

@@ -29,12 +29,14 @@ The family pages require a logged-in Django user. Create an account at `/account
 | `/` | Browse owned and shared family trees |
 | `/trees/add/` | Create a family tree |
 | `/trees/<id>/` | Browse people in a family tree |
+| `/trees/<id>/view/` | Open the whole family tree around a person with recorded parents |
 | `/trees/<id>/share/` | Share a tree with an account |
 | `/trees/<id>/people/add/` | Add a person |
 | `/trees/<id>/people/bulk-add/` | Add several people in one submission |
+| `/trees/<id>/people/import/` | Import a person from another tree owned by the same user, optionally with their spouse, children, all descendant generations, and relationships |
 | `/people/<id>/edit/` | Edit a person in a tree you own or can edit |
 | `/people/<id>/delete/` | Delete a person in a tree you own or can edit |
-| `/tree/<id>/` | View a tree centred on a person (`up` and `down` accept 0–9) |
+| `/tree/<id>/` | View a tree centred on a person (`up` and `down` accept 0–9 by default); use **Show whole connected tree** to display every connected generation |
 | `/tree/<id>/relationship/add/` | Add a parent/child or partnership link |
 | `/relationships/parent-child/<id>/delete/` | Remove a parent/child link (POST) |
 | `/relationships/partnership/<id>/delete/` | Remove a partnership (POST) |

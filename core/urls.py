@@ -11,6 +11,11 @@ urlpatterns = [
         name="tree_people",
     ),
     path(
+        "trees/<int:tree_pk>/view/",
+        views.FamilyTreeOverviewView.as_view(),
+        name="tree_overview",
+    ),
+    path(
         "trees/<int:tree_pk>/timeline/",
         views.TreeTimelineView.as_view(),
         name="tree_timeline",
@@ -45,6 +50,11 @@ urlpatterns = [
         "trees/<int:tree_pk>/people/bulk-add/",
         views.PersonBulkCreateView.as_view(),
         name="person_bulk_add",
+    ),
+    path(
+        "trees/<int:tree_pk>/people/import/",
+        views.PersonImportView.as_view(),
+        name="person_import",
     ),
     path("people/<int:pk>/edit/", views.PersonUpdateView.as_view(), name="person_edit"),
     path(

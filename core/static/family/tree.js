@@ -723,11 +723,12 @@
 
   const fullscreenToggle = document.querySelector(".fullscreen-toggle");
   if (treeMain && fullscreenToggle) {
-    const fullscreenStatus = document.querySelector(".fullscreen-status");
+    const fullscreenKey = `family-tree-fullscreen-${treeMain.dataset.treeId}`;
+    const savedFullscreen = sessionStorage.getItem(fullscreenKey) === "true";
+    treeMain.classList.toggle("is-fullscreen", savedFullscreen);
 
     function updateFullscreenButton() {
-      const isFullscreen = document.fullscreenElement === treeMain
-        || treeMain.classList.contains("is-fullscreen");
+      const isFullscreen = treeMain.classList.contains("is-fullscreen");
       fullscreenToggle.textContent = isFullscreen ? "Close full screen" : "Full screen";
       fullscreenToggle.setAttribute("aria-pressed", String(isFullscreen));
       fullscreenToggle.setAttribute(
@@ -736,28 +737,17 @@
       );
     }
 
-    fullscreenToggle.addEventListener("click", async () => {
-      if (fullscreenStatus) fullscreenStatus.textContent = "";
-      try {
-        if (document.fullscreenElement === treeMain) {
-          await document.exitFullscreen();
-        } else if (document.fullscreenElement) {
-          await document.exitFullscreen();
-        } else if (treeMain.requestFullscreen) {
-          await treeMain.requestFullscreen();
-        } else {
-          treeMain.classList.toggle("is-fullscreen");
-        }
-      } catch {
-        if (fullscreenStatus) {
-          fullscreenStatus.textContent = "Full screen could not be opened. Check your browser permissions.";
-        }
+    fullscreenToggle.addEventListener("click", () => {
+      const isFullscreen = treeMain.classList.toggle("is-fullscreen");
+      if (isFullscreen) {
+        sessionStorage.setItem(fullscreenKey, "true");
+      } else {
+        sessionStorage.removeItem(fullscreenKey);
       }
       updateFullscreenButton();
       window.dispatchEvent(new Event("resize"));
     });
 
-    document.addEventListener("fullscreenchange", updateFullscreenButton);
     updateFullscreenButton();
   }
 

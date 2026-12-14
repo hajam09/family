@@ -127,6 +127,15 @@ a:focus-visible, button:focus-visible { outline: 3px solid #8bc8b7; outline-offs
 .bulk-form > .form-actions, .bulk-form > .errorlist, .bulk-form > .nonform { grid-column: 1 / -1; }
 .field { margin-bottom: 19px; }
 .field ul, .errorlist { margin: 5px 0 0; padding-left: 20px; color: #a12e38; font-size: .9rem; }
+.import-relatives { min-width: 0; padding: 0; border: 0; }
+.import-relatives legend { margin-bottom: 8px; color: #354749; font-size: .92rem; font-weight: 650; }
+.import-options { display: grid; gap: 9px; }
+.import-option { display: flex !important; align-items: flex-start; gap: 11px; margin: 0 !important; padding: 13px 14px; border: 1px solid var(--line); border-radius: 9px; background: white; cursor: pointer; }
+.import-option:hover, .import-option:focus-within { border-color: var(--green); background: #f7fbf9; }
+.import-option input[type="radio"] { width: auto; min-height: 0; flex: 0 0 auto; margin: 4px 0 0; accent-color: var(--green); }
+.import-option-copy { display: grid; gap: 2px; }
+.import-option-title { color: var(--ink); font-weight: 650; }
+.import-option-description { color: var(--muted); font-size: .86rem; font-weight: 400; }
 .relationship-children-field { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 9px; }
 .relationship-children-field legend { padding: 0 6px; font-weight: 650; }
 .people-filter-label { display: block; margin-bottom: 6px; font-weight: 650; }
@@ -153,12 +162,12 @@ a:focus-visible, button:focus-visible { outline: 3px solid #8bc8b7; outline-offs
 .tree-scroll { max-width: 100%; overflow: auto; padding: 16px; cursor: grab; }
 .tree-scroll.is-dragging { cursor: grabbing; user-select: none; }
 .tree-canvas { position: relative; width: max-content; min-width: 100%; padding: 10px 12px 24px; }
-.tree-canvas.is-vertical { display: flex; width: 100%; min-width: max-content; align-items: flex-start; }
+.tree-canvas.is-vertical { display: flex; width: 100%; min-width: max-content; align-items: flex-start; justify-content: safe center; }
 .tree-connectors { position: absolute; z-index: 0; top: 0; left: 0; overflow: visible; pointer-events: none; }
 .generation-row { position: relative; z-index: 1; width: max-content; min-width: 100%; margin: 0 auto 25px; }
 .generation-row h2 { margin: 0 0 12px; color: var(--muted); font-size: .73rem; font-weight: 750; letter-spacing: .1em; text-align: center; text-transform: uppercase; }
 .generation-people { display: flex; align-items: center; justify-content: center; gap: 28px; min-height: 82px; }
-.tree-canvas:not(.is-vertical) .generation-row { width: max-content; min-width: 0; margin: 0 0 25px; }
+.tree-canvas:not(.is-vertical) .generation-row { width: max-content; min-width: 0; margin: 0 auto 25px; }
 .tree-canvas:not(.is-vertical) .generation-people { justify-content: flex-start; gap: 0; }
 .tree-canvas:not(.is-vertical) .person-unit,
 .tree-canvas:not(.is-vertical) .couple { display: flex; align-items: center; justify-content: center; }
@@ -220,9 +229,13 @@ a:focus-visible, button:focus-visible { outline: 3px solid #8bc8b7; outline-offs
 
 .tree-main:fullscreen,
 .tree-main.is-fullscreen {
+  position: fixed;
+  z-index: 1100;
+  inset: 0;
   display: flex;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   flex-direction: column;
   overflow: hidden;
   border: 0;
@@ -240,6 +253,10 @@ a:focus-visible, button:focus-visible { outline: 3px solid #8bc8b7; outline-offs
 }
 .tree-main:fullscreen .tree-canvas,
 .tree-main.is-fullscreen .tree-canvas { min-width: 100%; }
+.tree-main.is-fullscreen .tree-canvas:not(.is-vertical) .generation-row {
+  margin-left: auto;
+  margin-right: auto;
+}
 
 @media (max-width: 800px) {
   .tree-layout { grid-template-columns: minmax(0, 1fr); }

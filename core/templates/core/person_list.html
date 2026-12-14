@@ -8,31 +8,49 @@
     <p class="text-muted mb-0">People in this tree{% if query %} matching your search{% endif %}.</p>
   </div>
   <div class="heading-actions tree-page-actions">
-    <div class="heading-action-group">
-      <a class="btn btn-outline-secondary" href="{% url 'tree_timeline' family_tree.pk %}">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M16 3v4M8 3v4M3 10h18m-13 4h3m-3 3h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-        <span>Timeline</span>
-      </a>
-      {% if is_owner %}
-      <a class="btn btn-outline-primary" href="{% url 'tree_share' family_tree.pk %}">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="m8.7 10.6 6.6-4.2m-6.6 7 6.6 4.2" stroke="currentColor" stroke-width="1.8"/></svg>
-        <span>Share</span>
-      </a>
-      {% elif not is_owner %}
-        <span class="muted">Shared by {{ family_tree.owner.username }}</span>
-      {% endif %}
+    {% if not is_owner %}<span class="muted">Shared by {{ family_tree.owner.username }}</span>{% endif %}
+    <div class="dropdown">
+      <button class="btn btn-outline-secondary dropdown-toggle" type="button" id="tree-actions-menu" data-bs-toggle="dropdown" aria-expanded="false">
+        More actions
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="tree-actions-menu">
+        <li>
+          <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'tree_timeline' family_tree.pk %}">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M16 3v4M8 3v4M3 10h18m-13 4h3m-3 3h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <span>Timeline</span>
+          </a>
+        </li>
+        {% if is_owner %}
+          <li>
+            <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'tree_share' family_tree.pk %}">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="1.8"/><path d="m8.7 10.6 6.6-4.2m-6.6 7 6.6 4.2" stroke="currentColor" stroke-width="1.8"/></svg>
+              <span>Share</span>
+            </a>
+          </li>
+        {% endif %}
+        {% if can_manage %}
+          <li>
+            <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'person_bulk_add' family_tree.pk %}">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m17-10v6m3-3h-6M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Add people in bulk</span>
+            </a>
+          </li>
+          {% if is_owner %}
+            <li>
+              <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'person_import' family_tree.pk %}">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Import from another tree</span>
+              </a>
+            </li>
+          {% endif %}
+        {% endif %}
+      </ul>
     </div>
     {% if can_manage %}
-      <div class="heading-action-group heading-action-group--manage">
-      <a class="btn btn-outline-primary" href="{% url 'person_bulk_add' family_tree.pk %}">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m17-10v6m3-3h-6M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span>Add people in bulk</span>
-      </a>
       <a class="btn btn-primary" href="{% url 'person_add' family_tree.pk %}">
         <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-7-7h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         <span>Add person</span>
       </a>
-      </div>
     {% endif %}
   </div>
 </div>

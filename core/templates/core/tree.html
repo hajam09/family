@@ -21,7 +21,7 @@
   </div>
 </div>
 <div class="tree-layout">
-  <section class="tree-main" aria-label="Family tree for {{ focus.name }}">
+  <section class="tree-main" data-tree-id="{{ family_tree.pk }}" aria-label="Family tree for {{ focus.name }}">
     {% if rows %}
       <div class="tree-controls">
         <button class="btn btn-sm btn-outline-primary download-tree-png" type="button">
@@ -35,10 +35,14 @@
           <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
           <span>Full screen</span>
         </button>
-        <span class="fullscreen-status muted" role="status" aria-live="polite"></span>
         <span class="tree-export-status muted" role="status" aria-live="polite"></span>
-        {% if up < 6 or down < 6 %}<a href="{{ more_url }}">Show more</a>{% endif %}
-        {% if up > 0 or down > 0 %}<a href="{{ fewer_url }}">Show fewer</a>{% endif %}
+        {% if whole_tree %}
+          <a href="?up=9&amp;down=9">Show standard view</a>
+        {% else %}
+          <a href="?whole=1">Show whole connected tree</a>
+          {% if up < 6 or down < 6 %}<a href="{{ more_url }}">Show more</a>{% endif %}
+          {% if up > 0 or down > 0 %}<a href="{{ fewer_url }}">Show fewer</a>{% endif %}
+        {% endif %}
       </div>
       <div class="tree-scroll">
         <div class="tree-canvas">

@@ -63,6 +63,47 @@ class PersonForm(forms.ModelForm):
         widgets = {"birth_date": forms.DateInput(attrs={"type": "date"})}
 
 
+class PersonImportChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, person):
+        return f"{person.name} — {person.family_tree.name}"
+
+
+class ImportPersonForm(forms.Form):
+    person = PersonImportChoiceField(
+        queryset=Person.objects.none(),
+        label="Person to import",
+        empty_label="Select a person",
+    )
+    include_spouses_and_children = forms.ChoiceField(
+        choices=(
+            ("person_only", "Import this person only"),
+            ("with_spouse", "Import this person and their spouse"),
+            (
+                "with_spouse_and_children",
+                "Import this person and their spouse and their children",
+            ),
+            (
+                "with_spouse_and_descendants",
+                "Import this person, their spouse, and all their descendants",
+            ),
+        ),
+        initial="person_only",
+        widget=forms.RadioSelect,
+        label="What would you like to import?",
+    )
+
+    def __init__(self, *args, family_tree, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["person"].queryset = (
+            Person.objects.filter(
+                family_tree__owner_id=family_tree.owner_id
+            )
+            .exclude(family_tree=family_tree)
+            .select_related("family_tree")
+            .order_by("family_tree__name", "name", "pk")
+        )
+
+
 class BasePersonBulkFormSet(BaseModelFormSet):
     def clean(self):
         super().clean()

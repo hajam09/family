@@ -24,7 +24,7 @@
             {% for family_tree in owned_trees %}
               <div class="list-group-item px-0 py-3">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-                  <a class="tree-title-link" href="{% url 'tree_people' family_tree.pk %}">
+                  <a class="tree-title-link" href="{% url 'tree_overview' family_tree.pk %}">
                     <span class="person-name">{{ family_tree.name }}</span>
                     <span class="text-muted small">{{ family_tree.people_count }} people</span>
                   </a>
@@ -68,7 +68,7 @@
         {% if shared_shares %}
           <div class="list-group list-group-flush">
             {% for share in shared_shares %}
-              <a class="list-group-item list-group-item-action px-0 py-3" href="{% url 'tree_people' share.family_tree.pk %}">
+              <a class="list-group-item list-group-item-action px-0 py-3" href="{% url 'tree_overview' share.family_tree.pk %}">
                 <span class="d-flex align-items-center justify-content-between gap-3">
                   <span>
                     <span class="person-name d-block">{{ share.family_tree.name }}</span>

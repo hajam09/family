@@ -14,6 +14,7 @@ from django.views.generic import CreateView, DeleteView, FormView, ListView, Upd
 
 from core.forms import (
     FamilyTreeForm,
+    ImportPersonForm,
     PersonBulkFormSet,
     PersonForm,
     RelationshipForm,
@@ -21,6 +22,7 @@ from core.forms import (
     TreeSharePermissionForm,
 )
 from core.models import FamilyTree, ParentChild, Partnership, Person, TreeShare
+from core.services.import_people import import_person
 from core.services.tree import build_tree
 
 
@@ -90,6 +92,25 @@ class FamilyTreeListView(LoginRequiredMixin, ListView):
             user=self.request.user
         ).select_related("family_tree", "family_tree__owner")
         return context
+
+
+class FamilyTreeOverviewView(LoginRequiredMixin, View):
+    def get(self, request, tree_pk):
+        family_tree = get_object_or_404(
+            accessible_trees(request.user), pk=tree_pk
+        )
+        focus = (
+            Person.objects.filter(family_tree=family_tree)
+            .annotate(
+                parent_count=Count("parent_links", distinct=True),
+                child_count=Count("child_links", distinct=True),
+            )
+            .order_by("parent_count", "-child_count", "pk")
+            .first()
+        )
+        if focus is None:
+            return redirect("tree_people", tree_pk=family_tree.pk)
+        return redirect(f"{reverse('tree', args=[focus.pk])}?whole=1")
 
 
 class FamilyTreeCreateView(LoginRequiredMixin, CreateView):
@@ -169,6 +190,8 @@ class TreePeopleView(LoginRequiredMixin, ListView):
             query=self.request.GET.get("q", ""),
         )
         return context
+
+
 
 
 class TreeTimelineView(LoginRequiredMixin, View):
@@ -263,6 +286,58 @@ class PersonBulkCreateView(LoginRequiredMixin, View):
         )
 
 
+class PersonImportView(LoginRequiredMixin, View):
+    template_name = "core/person_import.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+        self.family_tree = get_owned_tree(request.user, kwargs["tree_pk"])
+        return super().dispatch(request, *args, **kwargs)
+
+    def get(self, request, tree_pk):
+        form = ImportPersonForm(family_tree=self.family_tree)
+        return render(
+            request,
+            self.template_name,
+            {
+                "form": form,
+                "family_tree": self.family_tree,
+                "has_import_sources": form.fields["person"].queryset.exists(),
+            },
+        )
+
+    def post(self, request, tree_pk):
+        form = ImportPersonForm(request.POST, family_tree=self.family_tree)
+        if form.is_valid():
+            imported_person = import_person(
+                form.cleaned_data["person"],
+                self.family_tree,
+                include_spouses=form.cleaned_data["include_spouses_and_children"]
+                in {
+                    "with_spouse",
+                    "with_spouse_and_children",
+                    "with_spouse_and_descendants",
+                },
+                include_children=form.cleaned_data["include_spouses_and_children"]
+                == "with_spouse_and_children",
+                include_descendants=form.cleaned_data["include_spouses_and_children"]
+                == "with_spouse_and_descendants",
+            )
+            messages.success(request, f"Imported {imported_person.name}.")
+            return redirect("tree", pk=imported_person.pk)
+        messages.error(request, "Please correct the import details below.")
+        return render(
+            request,
+            self.template_name,
+            {
+                "form": form,
+                "family_tree": self.family_tree,
+                "has_import_sources": form.fields["person"].queryset.exists(),
+            },
+        )
+
+
 class PersonUpdateView(LoginRequiredMixin, UpdateView):
     model = Person
     form_class = PersonForm
@@ -319,8 +394,13 @@ class TreeView(LoginRequiredMixin, View):
         )
         family_tree = focus.family_tree
         can_manage = can_edit_tree(request.user, family_tree)
-        up = self._depth(request.GET.get("up", 9))
-        down = self._depth(request.GET.get("down", 9))
+        whole_tree = request.GET.get("whole") == "1"
+        if whole_tree:
+            depth = family_tree.people.count()
+            up = down = depth
+        else:
+            up = self._depth(request.GET.get("up", 9))
+            down = self._depth(request.GET.get("down", 9))
         tree = build_tree(focus.pk, up=up, down=down)
         nodes = {node["id"]: node for node in tree["nodes"]}
 
@@ -428,6 +508,7 @@ class TreeView(LoginRequiredMixin, View):
                 "relationships": relationships,
                 "up": up,
                 "down": down,
+                "whole_tree": whole_tree,
                 "more_url": f"?up={more_up}&down={more_down}",
                 "fewer_url": f"?up={fewer_up}&down={fewer_down}",
             },
