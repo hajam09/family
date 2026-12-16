@@ -318,6 +318,7 @@ def test_login_and_logout(client):
     response = client.get(login_url)
     assert response.status_code == 200
     assert b'class="form-card card shadow-sm"' in response.content
+    assert b'class="theme-toggle"' in response.content
 
     response = client.post(
         login_url,
@@ -339,6 +340,7 @@ def test_registration_creates_and_logs_in_user(client):
     response = client.get(register_url)
     assert response.status_code == 200
     assert b'class="form-card card shadow-sm"' in response.content
+    assert b'class="theme-toggle"' in response.content
 
     response = client.post(
         register_url,
